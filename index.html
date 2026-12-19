@@ -81,7 +81,8 @@ form{max-width:560px}
 <body>
 <header class="top"><div class="brand"><span class="flag"></span>Datatruck Grand Prix</div></header>
 <main id="app"><div class="big"><h2>Warming up the engines…</h2></div></main>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 {
@@ -136,7 +137,7 @@ const TRUCK=`<svg viewBox="0 0 600 300" role="img" aria-label="A red Datatruck s
 <g fill="#111"><circle cx="170" cy="216" r="24"/><circle cx="226" cy="216" r="24"/><circle cx="418" cy="216" r="24"/><circle cx="470" cy="216" r="22"/></g>
 <g fill="#8a8f99"><circle cx="170" cy="216" r="10"/><circle cx="226" cy="216" r="10"/><circle cx="418" cy="216" r="10"/><circle cx="470" cy="216" r="9"/></g>
 </svg>`;
-const PFX='dtgp26-';
+const FB={apiKey:"AIzaSyBWI6cjJw23prOJ1cSviFcU1AKbMuFIgE8",authDomain:"datatruck-grand-prix.firebaseapp.com",databaseURL:"https://datatruck-grand-prix-default-rtdb.europe-west1.firebasedatabase.app",projectId:"datatruck-grand-prix",storageBucket:"datatruck-grand-prix.firebasestorage.app",messagingSenderId:"544249440560",appId:"1:544249440560:web:c6ab896098f59c9b75c0f5"};
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ordinal=n=>{const s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])};
@@ -144,6 +145,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 const params=new URLSearchParams(location.search);
 let last='';
 function show(html){if(html===last)return;last=html;app.innerHTML=html;tick()}
+function fail(msg){last='';show(`<div class="big"><h2>Pit stop</h2><p></p></div>`);app.querySelector('p').textContent=msg}
 
 function tiles(q,mode,counts){
   const max=Math.max(1,...(counts||[0]));
@@ -153,195 +155,153 @@ function tiles(q,mode,counts){
     const bar=counts?`<i class="bar" style="width:${Math.round(counts[i]/max*100)}%"></i><b class="n">${counts[i]}</b>`:'';
     return `<div class="ans ${COL[i]}${cls}">${bar}${SHP[i]}<span>${esc(a)}</span></div>`}).join('')}</div>`;
 }
-const board=(list,n,hi)=>`<div class="board">${list.slice(0,n).map((p,i)=>`<div class="line${p.pid===hi?' me':''}"><b>${i+1}</b><span>${esc(p.name)}</span><span>${p.score||0}</span></div>`).join('')}</div>`;
+const board=(list,n,hi)=>`<div class="board">${list.slice(0,n).map((p,i)=>`<div class="line${p.pid===hi?' me':''}"><b>${i+1}</b><span>${esc(p.name)}</span><span>${p.score}</span></div>`).join('')}</div>`;
 function podium(list){
   const o=[list[1],list[0],list[2]],cls=['p2','p1','p3'],pl=[2,1,3];
-  return `<div class="podium">${o.map((p,i)=>`<div class="pod ${cls[i]}"><div class="nm">${p?esc(p.name):'—'}</div><div class="sub">${p?p.score||0:''}</div><div class="blk">${pl[i]}</div></div>`).join('')}</div>`;
+  return `<div class="podium">${o.map((p,i)=>`<div class="pod ${cls[i]}"><div class="nm">${p?esc(p.name):'—'}</div><div class="sub">${p?p.score:''}</div><div class="blk">${pl[i]}</div></div>`).join('')}</div>`;
+}
+
+/* ---------------- firebase ---------------- */
+let fdb=null,off=0;
+try{firebase.initializeApp(FB);fdb=firebase.database();fdb.ref('.info/serverTimeOffset').on('value',s=>{off=s.val()||0})}catch(e){}
+const now=()=>Date.now()+off;
+const TS=()=>firebase.database.ServerValue.TIMESTAMP;
+let role=null,code=null,G=null,PL={},me=null,revealed=-1,timeUp=false,qk='',sending=false,watching=false;
+const gref=p=>fdb.ref('games/'+code+(p?'/'+p:''));
+const list=()=>Object.entries(PL).map(([pid,p])=>({pid,name:String(p&&p.name||'?').slice(0,20),score:+(p&&p.score)||0,ans:(p&&p.ans)||{}}));
+const ranked=()=>list().sort((a,b)=>b.score-a.score);
+const rem=()=>G&&Q[G.q]?Q[G.q][3]-(now()-(+G.startAt||0))/1000:0;
+function watch(){
+  if(watching)return;watching=true;
+  const err=e=>fail('Lost the game connection ('+(e&&e.code||'error')+'). Reload to rejoin.');
+  gref('state').on('value',s=>{G=s.val();render()},err);
+  gref('players').on('value',s=>{PL=s.val()||{};render()},err);
 }
 
 /* ---------------- landing ---------------- */
 function landing(msg){
   role=null;
-  const code=(params.get('join')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+  const c=(params.get('join')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+  last='';
   show(`<div class="hero"><div>${TRUCK}</div><div><h1>Join the race</h1><p class="lead">Enter the code on the host's screen and the name you want on the leaderboard.</p>
-  <form id="join"><input id="code" maxlength="6" placeholder="Game code" autocomplete="off" autocapitalize="characters" value="${esc(code)}" required><input id="nm" maxlength="20" placeholder="Your racing name" autocomplete="nickname" value="${esc(store.get('dtgp-name')||'')}" required><button class="go" type="submit">Join</button></form>
+  <form id="join"><input id="code" maxlength="6" placeholder="Game code" autocomplete="off" autocapitalize="characters" value="${esc(c)}" required><input id="nm" maxlength="20" placeholder="Your racing name" autocomplete="nickname" value="${esc(store.get('dtgp-name')||'')}" required><button class="go" type="submit">Join</button></form>
   ${msg?`<p class="note">${esc(msg)}</p>`:''}
   <div class="row"><button class="ghost" id="host">Host the game</button></div></div></div>`);
 }
 
-async function iceCfg(){
-  const servers=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.relay.metered.ca:80'}];
-  try{
-    const user=String(Math.floor(Date.now()/1000)+86400),enc=new TextEncoder();
-    const key=await crypto.subtle.importKey('raw',enc.encode('openrelayprojectsecret'),{name:'HMAC',hash:'SHA-1'},false,['sign']);
-    const sig=new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(user)));
-    servers.push({urls:['turn:staticauth.openrelay.metered.ca:80','turn:staticauth.openrelay.metered.ca:443','turn:staticauth.openrelay.metered.ca:443?transport=tcp','turns:staticauth.openrelay.metered.ca:443?transport=tcp'],username:user,credential:btoa(String.fromCharCode(...sig))});
-  }catch(e){}
-  return {config:{iceServers:servers}};
-}
 /* ---------------- host ---------------- */
-let role=null,peer=null,H=null;
 function newCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
 async function startHost(){
-  role='host';
-  H={code:newCode(),phase:'lobby',q:-1,startAt:0,players:new Map(),revealedQ:-1};
-  show(`<div class="big"><h2>Opening the grid…</h2><p>Getting a game code.</p></div>`);
-  peer=new Peer(PFX+H.code,await iceCfg());
-  peer.on('open',()=>{renderHost();addEventListener('beforeunload',e=>{if(H&&H.phase!=='end'){e.preventDefault();e.returnValue=''}})});
-  peer.on('error',e=>{
-    if(e.type==='unavailable-id'){peer.destroy();startHost();return}
-    if(e.type==='peer-unavailable')return;
-    show(`<div class="big"><h2>Pit stop</h2><p>Couldn't reach the game server (${esc(e.type||'error')}). Check your connection and reload.</p></div>`);
-  });
-  peer.on('disconnected',()=>{try{peer.reconnect()}catch(x){}});
-  peer.on('connection',conn=>{
-    conn.on('data',m=>onHostMsg(conn,m));
-    conn.on('close',()=>{for(const p of H.players.values())if(p.conn===conn)p.conn=null;renderHost()});
-  });
+  role='host';show(`<div class="big"><h2>Opening the grid…</h2><p>Getting a game code.</p></div>`);
+  try{
+    for(let i=0;i<6&&!code;i++){
+      const c=newCode();
+      const r=await fdb.ref('games/'+c+'/state').transaction(cur=>cur?undefined:{phase:'lobby',q:-1,startAt:0,created:Date.now()});
+      if(r.committed)code=c;
+    }
+  }catch(e){return fail('Could not reach the game database ('+(e&&e.code||e&&e.message||'error')+'). Check the connection and reload.')}
+  if(!code)return fail('Could not create a game code. Reload and try again.');
+  addEventListener('beforeunload',e=>{if(G&&G.phase!=='end'){e.preventDefault();e.returnValue=''}});
+  watch();
 }
-const roster=()=>[...H.players.values()];
-const ranked=()=>roster().sort((a,b)=>(b.score||0)-(a.score||0));
-const hostRem=()=>Q[H.q][3]-(Date.now()-H.startAt)/1000;
-
-function onHostMsg(conn,m){
-  if(!m||typeof m!=='object')return;
-  if(m.t==='join'){
-    const pid=String(m.pid||'').slice(0,40),name=String(m.name||'').trim().slice(0,20);
-    if(!pid||!name)return;
-    let p=H.players.get(pid);
-    if(!p){if(H.phase==='end')return conn.send({t:'state',phase:'over'});p={pid,name,score:0,ans:{}};H.players.set(pid,p)}
-    p.conn=conn;p.name=name;
-    sendTo(p);renderHost();
-  }else if(m.t==='ans'){
-    const p=[...H.players.values()].find(x=>x.conn===conn);
-    const q=+m.q,a=+m.a;
-    if(!p||H.phase!=='question'||q!==H.q||p.ans[q]||!(a>=0&&a<4))return;
-    const lim=Q[q][3],hostEl=(Date.now()-H.startAt)/1000;
-    if(hostEl>lim+1.5)return;
-    const el=Math.min(Math.max(+m.el||0,0),hostEl,lim);
-    const pts=a===Q[q][2]?Math.round(1000*(1-el/lim/2)):0;
-    p.ans[q]={a,p:pts};p.score+=pts;
-    sendTo(p);
-    if(roster().every(x=>x.ans[q]))reveal();else renderHost();
-  }
-}
-function view(p){
-  const r=ranked(),pos=r.indexOf(p)+1,base={t:'state',phase:H.phase,q:H.q,n:r.length,name:p.name,score:p.score,rank:pos};
-  if(H.phase==='question')return {...base,rem:Math.max(0,hostRem()),answered:!!p.ans[H.q]};
-  if(H.phase==='reveal')return {...base,mine:p.ans[H.q]||null};
-  if(H.phase==='end')return {...base,top:r.slice(0,10).map(x=>({pid:x.pid,name:x.name,score:x.score})),pid:p.pid};
-  return base;
-}
-function sendTo(p){if(p.conn&&p.conn.open)try{p.conn.send(view(p))}catch(e){}}
-const sendAll=()=>roster().forEach(sendTo);
-function go(phase,q){H.phase=phase;if(q!==undefined){H.q=q;H.startAt=Date.now()}sendAll();renderHost()}
-function reveal(){if(H.phase!=='question'||H.revealedQ===H.q)return;H.revealedQ=H.q;go('reveal')}
+const setState=d=>gref('state').set(d).catch(e=>fail('Could not update the game ('+(e&&e.code||'error')+').'));
+function reveal(){if(!G||G.phase!=='question'||revealed===G.q)return;revealed=G.q;setState({...G,phase:'reveal'})}
 
 function renderHost(){
-  if(role!=='host')return;
-  const ps=roster(),n=ps.length,url=`${location.origin}${location.pathname}?join=${H.code}`;
-  if(H.phase==='lobby'){
+  if(!G)return;
+  const ps=list(),n=ps.length,url=`${location.origin}${location.pathname}?join=${code}`;
+  if(G.phase==='lobby'){
     show(`<div class="hero"><div>${TRUCK}</div>
-    <div><h1>Grid is open</h1><div class="joinbox"><div id="qr" class="qr"></div><div><div class="sub">Join at ${esc(url.replace(/^https?:\/\//,'').replace(/\?.*/,''))} with code</div><div class="code">${H.code}</div></div></div><div class="count">${n}</div><div class="sub">${n===1?'driver':'drivers'} on the grid</div><div class="chips">${ps.map(p=>`<span class="chip${p.conn?'':' off'}">${esc(p.name)}</span>`).join('')}</div>
-    <div class="row"><button class="go" id="start"${n?'':' disabled'}>Start the race</button></div><p class="note">Keep this tab open until the end; closing it ends the game.</p></div></div>`);
+    <div><h1>Grid is open</h1><div class="joinbox"><div id="qr" class="qr"></div><div><div class="sub">Join at ${esc(url.replace(/^https?:\/\//,'').replace(/\?.*/,''))} with code</div><div class="code">${code}</div></div></div><div class="count">${n}</div><div class="sub">${n===1?'driver':'drivers'} on the grid</div><div class="chips">${ps.map(p=>`<span class="chip">${esc(p.name)}</span>`).join('')}</div>
+    <div class="row"><button class="go" id="start"${n?'':' disabled'}>Start the race</button></div><p class="note">Keep this tab open until the end.</p></div></div>`);
     const box=document.getElementById('qr');
-    if(box&&!box.firstChild&&window.QRCode)new QRCode(box,{text:url,width:180,height:180,colorDark:'#17181c',colorLight:'#ffffff'});
+    if(box&&!box.firstChild&&window.QRCode)new QRCode(box,{text:url,width:192,height:192,colorDark:'#17181c',colorLight:'#ffffff'});
     return;
   }
-  const q=H.q;
-  if(H.phase==='question'){
+  const q=G.q;if(!Q[q])return;
+  if(G.phase==='question'){
     const answered=ps.filter(p=>p.ans[q]).length;
-    show(`<div class="qhead"><div class="qnum">Question ${q+1} of ${Q.length} · code ${H.code}</div><div class="sub">${answered} / ${n} answered</div><div class="clock" id="clock">${Q[q][3]}</div></div><div class="qtext">${esc(Q[q][0])}</div>${tiles(q,'host')}<div class="row"><span class="sp"></span><button class="ghost" id="reveal">Show answer</button></div>`);
-  }else if(H.phase==='reveal'){
-    const counts=[0,0,0,0];ps.forEach(p=>{if(p.ans[q])counts[p.ans[q].a]++});
-    show(`<div class="qhead"><div class="qnum">Question ${q+1} of ${Q.length} · code ${H.code}</div><div class="sub">${counts[Q[q][2]]} of ${n} got it</div></div><div class="qtext">${esc(Q[q][0])}</div>${tiles(q,'reveal',counts)}<h3 style="margin-top:22px">Leaderboard</h3>${board(ranked(),5)}<div class="row"><span class="sp"></span><button class="go" id="next">${q+1<Q.length?'Next question':'Finish line'}</button></div>`);
-  }else if(H.phase==='end'){
+    show(`<div class="qhead"><div class="qnum">Question ${q+1} of ${Q.length} · code ${code}</div><div class="sub">${answered} / ${n} answered</div><div class="clock" id="clock">${Q[q][3]}</div></div><div class="qtext">${esc(Q[q][0])}</div>${tiles(q,'host')}<div class="row"><span class="sp"></span><button class="ghost" id="reveal">Show answer</button></div>`);
+  }else if(G.phase==='reveal'){
+    const counts=[0,0,0,0];ps.forEach(p=>{const a=p.ans[q];if(a&&a.a>=0&&a.a<4)counts[a.a]++});
+    show(`<div class="qhead"><div class="qnum">Question ${q+1} of ${Q.length} · code ${code}</div><div class="sub">${counts[Q[q][2]]} of ${n} got it</div></div><div class="qtext">${esc(Q[q][0])}</div>${tiles(q,'reveal',counts)}<h3 style="margin-top:22px">Leaderboard</h3>${board(ranked(),5)}<div class="row"><span class="sp"></span><button class="go" id="next">${q+1<Q.length?'Next question':'Finish line'}</button></div>`);
+  }else if(G.phase==='end'){
     const r=ranked();
     show(`<h1 style="font-size:clamp(34px,6vw,54px);margin-bottom:8px">Checkered flag</h1><p class="sub">Final standings, ${r.length} ${r.length===1?'driver':'drivers'}</p>${podium(r)}${board(r,100)}<div class="row"><span class="sp"></span><button class="go" id="again">Race again</button></div>`);
   }
 }
 
 /* ---------------- player ---------------- */
-let P=null;
-async function startPlayer(code,name){
-  role='player';
-  store.set('dtgp-name',name);
+async function startPlayer(c,name){
+  role='player';code=c;store.set('dtgp-name',name);
   let pid=store.get('dtgp-pid');if(!pid){pid=Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('dtgp-pid',pid)}
-  P={code,name,pid,conn:null,s:null,got:0,timeUp:false,qk:'',sent:false,tries:0};
-  show(`<div class="big"><h2>Finding the race…</h2><p>Connecting to game ${esc(code)}.</p></div>`);
-  peer=new Peer(await iceCfg());
-  peer.on('open',connectP);
-  peer.on('error',e=>{
-    if(e.type==='peer-unavailable'){if(P.s)retryP();else landing(`No game found with code ${code}. Check the code on the host's screen.`);return}
-    if(P.s)retryP();else landing(`Couldn't connect (${e.type||'error'}). If you're on office or guest Wi-Fi, try mobile data.`);
-  });
-  peer.on('disconnected',()=>{try{peer.reconnect()}catch(x){}});
+  me=pid;
+  show(`<div class="big"><h2>Finding the race…</h2><p>Looking for game ${esc(c)}.</p></div>`);
+  try{
+    const st=await gref('state').get();
+    if(!st.exists())return landing(`No game found with code ${c}. Check the code on the host's screen.`);
+    const mine=await gref('players/'+pid).get();
+    if(mine.exists())await gref('players/'+pid+'/name').set(name);
+    else await gref('players/'+pid).set({name,score:0,joined:TS()});
+  }catch(e){return landing('Could not reach the game ('+(e&&e.code||e&&e.message||'error')+'). Check your connection and try again.')}
+  watch();
 }
-function connectP(){
-  const c=peer.connect(PFX+P.code,{reliable:true});P.conn=c;
-  const t=setTimeout(()=>{if(!c.open){const pc=c.peerConnection,d=`[${location.hostname==='localhost'?'':'v2'} signal:${peer.open?'ok':'down'} ice:${pc?pc.iceConnectionState:'none'} gather:${pc?pc.iceGatheringState:'none'} conn:${pc?pc.connectionState:'none'}]`;try{c.close()}catch(x){}if(P.s)retryP();else landing(`Couldn't connect to game ${P.code}. Check the host's screen is still open, then try again, or switch to mobile data. ${d}`)}},25000);
-  c.on('open',()=>{clearTimeout(t);P.tries=0;c.send({t:'join',pid:P.pid,name:P.name})});
-  c.on('data',m=>{if(m&&m.t==='state'){P.s=m;P.got=performance.now();renderPlayer()}});
-  c.on('close',()=>{if(role==='player'&&!(P.s&&P.s.phase==='end'))retryP()});
-}
-function retryP(){
-  if(P.retrying)return;P.retrying=true;
-  show(`<div class="big"><h2>Reconnecting…</h2><p>Lost the host for a moment. Hang on.</p></div>`);
-  setTimeout(()=>{P.retrying=false;if(++P.tries>10)return landing('Lost the connection to the game. Rejoin with the same code and name to keep your score.');connectP()},2000);
-}
-const playRem=()=>P.s.rem-(performance.now()-P.got)/1000;
 function renderPlayer(){
-  const s=P.s;if(!s)return;
-  if(s.phase==='over')return show(`<div class="big"><h2>Race finished</h2><p>This game is over. Ask the host for the next code.</p></div>`);
-  const k=s.q+':'+s.phase;if(k!==P.qk){P.qk=k;P.timeUp=false;P.sent=false}
-  const rank=s.rank?`${ordinal(s.rank)} place of ${s.n}`:'';
-  if(s.phase==='lobby')return show(`<div class="big">${TRUCK.replace('<svg','<svg style="max-width:420px"')}<h2>You're on the grid</h2><p>${esc(s.name)}, the race starts when the host says go. ${s.n} ${s.n===1?'driver':'drivers'} so far.</p></div>`);
-  const q=s.q;
-  if(s.phase==='question'){
-    if(s.answered||P.sent)return show(`<div class="big"><h2>Locked in</h2><p>Waiting for the others…</p></div>`);
-    if(P.timeUp)return show(`<div class="big"><h2>Time's up</h2><p>Hold on for the answer.</p></div>`);
-    return show(`<div class="qhead"><div class="qnum">Question ${q+1} of ${Q.length}</div><div class="clock" id="clock">${Math.ceil(s.rem)}</div></div><div class="qtext" style="font-size:clamp(20px,3vw,32px)">${esc(Q[q][0])}</div>${tiles(q,'play')}`);
+  if(!G)return show(`<div class="big"><h2>Game closed</h2><p>This game no longer exists. Ask the host for a new code.</p></div>`);
+  const r=ranked(),meP=r.find(p=>p.pid===me),pos=meP?r.indexOf(meP)+1:0,n=r.length;
+  const k=G.q+':'+G.phase+':'+G.startAt;if(k!==qk){qk=k;timeUp=false}
+  if(!meP)return show(`<div class="big"><h2>Joining…</h2></div>`);
+  if(G.phase==='lobby')return show(`<div class="big">${TRUCK.replace('<svg','<svg style="max-width:420px"')}<h2>You're on the grid</h2><p>${esc(meP.name)}, the race starts when the host says go. ${n} ${n===1?'driver':'drivers'} so far.</p></div>`);
+  const q=G.q;if(!Q[q])return;
+  const a=meP.ans[q];
+  if(G.phase==='question'){
+    if(a||sending)return show(`<div class="big"><h2>Locked in</h2><p>Waiting for the others…</p></div>`);
+    if(timeUp)return show(`<div class="big"><h2>Time's up</h2><p>Hold on for the answer.</p></div>`);
+    return show(`<div class="qhead"><div class="qnum">Question ${q+1} of ${Q.length}</div><div class="clock" id="clock">${Math.max(0,Math.ceil(rem()))}</div></div><div class="qtext" style="font-size:clamp(20px,3vw,32px)">${esc(Q[q][0])}</div>${tiles(q,'play')}`);
   }
-  if(s.phase==='reveal'){
-    const a=s.mine,ok=a&&a.a===Q[q][2];
-    return show(`<div class="big"><div class="res" style="background:${ok?'var(--g)':'var(--red)'}">${ok?'✓':'✕'}</div><h2>${ok?'+'+a.p:(a?'Not this time':'No answer')}</h2><p>${ok?'Nice driving.':'Right answer: '+esc(Q[q][1][Q[q][2]])}</p><p class="sub">${s.score} points · ${rank}</p></div>`);
+  if(G.phase==='reveal'){
+    const ok=a&&a.a===Q[q][2];
+    return show(`<div class="big"><div class="res" style="background:${ok?'var(--g)':'var(--red)'}">${ok?'✓':'✕'}</div><h2>${ok?'+'+(+a.p||0):(a?'Not this time':'No answer')}</h2><p>${ok?'Nice driving.':'Right answer: '+esc(Q[q][1][Q[q][2]])}</p><p class="sub">${meP.score} points · ${ordinal(pos)} place of ${n}</p></div>`);
   }
-  if(s.phase==='end')return show(`<div class="big"><h2>${s.rank?ordinal(s.rank)+' place':'Finished'}</h2><p class="sub">${s.score} points</p></div>${podium(s.top||[])}${board(s.top||[],10,s.pid)}`);
+  if(G.phase==='end')return show(`<div class="big"><h2>${ordinal(pos)} place</h2><p class="sub">${meP.score} points</p></div>${podium(r)}${board(r,10,me)}`);
+}
+async function answer(i){
+  if(!G||G.phase!=='question'||sending||timeUp)return;
+  const q=G.q,meP=list().find(p=>p.pid===me);if(!meP||meP.ans[q])return;
+  const lim=Q[q][3],el=Math.min(Math.max(lim-rem(),0),lim);
+  const pts=i===Q[q][2]?Math.round(1000*(1-el/lim/2)):0;
+  sending=true;render();
+  try{await gref('players/'+me).update({['ans/'+q]:{a:i,p:pts},score:meP.score+pts})}
+  catch(e){alert('Your answer did not save. Check your connection.')}
+  finally{sending=false;render()}
 }
 
 /* ---------------- shared ---------------- */
+function render(){if(role==='host')renderHost();else if(role==='player')renderPlayer()}
 function tick(){
-  if(role==='host'&&H&&H.phase==='question'){
-    const rem=hostRem(),c=document.getElementById('clock');if(c)c.textContent=Math.max(0,Math.ceil(rem));
-    if(rem<=0)reveal();
-  }else if(role==='player'&&P&&P.s&&P.s.phase==='question'&&!P.s.answered&&!P.sent){
-    const rem=playRem(),c=document.getElementById('clock');if(c)c.textContent=Math.max(0,Math.ceil(rem));
-    if(rem<=0&&!P.timeUp){P.timeUp=true;renderPlayer()}
-  }
+  if(!G||G.phase!=='question'||!Q[G.q])return;
+  const r=rem(),c=document.getElementById('clock');if(c)c.textContent=Math.max(0,Math.ceil(r));
+  if(role==='host'){const ps=list();if(r<=0||(ps.length&&ps.every(p=>p.ans[G.q])))reveal()}
+  else if(role==='player'&&r<=0&&!timeUp){timeUp=true;render()}
 }
 setInterval(tick,250);
 
 app.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.id==='host')startHost();
-  else if(t.id==='start')go('question',0);
+  else if(t.id==='start')setState({phase:'question',q:0,startAt:TS()});
   else if(t.id==='reveal')reveal();
-  else if(t.id==='next'){H.q+1<Q.length?go('question',H.q+1):go('end')}
-  else if(t.id==='again'){H.players.forEach(p=>{p.score=0;p.ans={}});H.revealedQ=-1;go('lobby');H.q=-1}
-  else if(t.dataset.a!==undefined&&role==='player'){
-    const s=P.s;if(!s||s.phase!=='question'||s.answered||P.sent||P.timeUp)return;
-    const el=s.rem!==undefined?(Q[s.q][3]-playRem()):0;
-    P.sent=true;try{P.conn.send({t:'ans',q:s.q,a:+t.dataset.a,el})}catch(x){}
-    renderPlayer();
-  }
+  else if(t.id==='next'){G.q+1<Q.length?setState({phase:'question',q:G.q+1,startAt:TS()}):setState({...G,phase:'end'})}
+  else if(t.id==='again'){const u={};list().forEach(p=>{u['players/'+p.pid+'/score']=0;u['players/'+p.pid+'/ans']=null});revealed=-1;gref().update(u).then(()=>setState({phase:'lobby',q:-1,startAt:0}))}
+  else if(t.dataset.a!==undefined&&role==='player')answer(+t.dataset.a);
 });
 app.addEventListener('submit',e=>{
   e.preventDefault();
-  const code=document.getElementById('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const c=document.getElementById('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
   const nm=document.getElementById('nm').value.trim().slice(0,20);
-  if(code&&nm)startPlayer(code,nm);
+  if(c&&nm)startPlayer(c,nm);
 });
-if(!window.Peer)show(`<div class="big"><h2>Pit stop</h2><p>The game's connection library didn't load. Check your connection and reload.</p></div>`);
+if(!fdb)fail("The game's database library didn't load. Check your connection and reload.");
 else landing();
 
 }
