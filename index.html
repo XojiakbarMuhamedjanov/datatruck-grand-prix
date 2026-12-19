@@ -279,7 +279,7 @@ async function startPlayer(code,name){
 }
 function connectP(){
   const c=peer.connect(PFX+P.code,{reliable:true});P.conn=c;
-  const t=setTimeout(()=>{if(!c.open){try{c.close()}catch(x){}if(P.s)retryP();else landing(`Couldn't connect to game ${P.code}. Check the host's screen is still open, then try again, or switch to mobile data.`)}},25000);
+  const t=setTimeout(()=>{if(!c.open){const pc=c.peerConnection,d=`[${location.hostname==='localhost'?'':'v2'} signal:${peer.open?'ok':'down'} ice:${pc?pc.iceConnectionState:'none'} gather:${pc?pc.iceGatheringState:'none'} conn:${pc?pc.connectionState:'none'}]`;try{c.close()}catch(x){}if(P.s)retryP();else landing(`Couldn't connect to game ${P.code}. Check the host's screen is still open, then try again, or switch to mobile data. ${d}`)}},25000);
   c.on('open',()=>{clearTimeout(t);P.tries=0;c.send({t:'join',pid:P.pid,name:P.name})});
   c.on('data',m=>{if(m&&m.t==='state'){P.s=m;P.got=performance.now();renderPlayer()}});
   c.on('close',()=>{if(role==='player'&&!(P.s&&P.s.phase==='end'))retryP()});
