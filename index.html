@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Datatruck Grand Prix</title>
+<meta name="description" content="Live Datatruck trivia race. Join from your phone with the game code.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Barlow:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>body{margin:0}
+:root{color-scheme:dark;--bg:#202227;--deep:#17181c;--ink:#f6f3ec;--mute:#b9b6ae;--red:#e0242c;--line:#34373e;--r:#e0242c;--b:#1f6fe0;--y:#e9a316;--g:#1e9e57;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:500 17px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+h1,h2,h3{font-family:"Russo One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:48px;padding:0 22px;color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:disabled{opacity:.5;cursor:default}
+.go{background:var(--red);font-weight:800;font-size:18px;box-shadow:0 4px 0 #8f1218}
+.go:active{transform:translateY(2px);box-shadow:0 2px 0 #8f1218}
+.ghost{background:transparent;border:2px solid var(--line);font-weight:700}
+.top{display:flex;align-items:center;gap:12px;background:var(--red);min-height:56px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));padding-top:env(safe-area-inset-top,0px)}
+.brand{font-family:"Russo One",Impact,sans-serif;font-size:20px;flex:1;display:flex;align-items:center;gap:10px;white-space:nowrap;overflow:hidden}
+.flag{width:26px;height:18px;flex:none;background:conic-gradient(#fff 25%,#111 0 50%,#fff 0 75%,#111 0) 0 0/9px 9px;border-radius:2px}
+.top button{min-height:36px;padding:0 14px;background:rgba(0,0,0,.22);font-weight:700;font-size:15px}
+main{flex:1;display:flex;flex-direction:column;padding:clamp(18px,3vw,36px) max(4vw,16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(4vw,16px,env(safe-area-inset-left,0px));max-width:1240px;width:100%;margin:0 auto}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;flex:1}
+.hero svg{width:100%;height:auto;display:block}
+.hero h1{font-size:clamp(36px,6vw,58px);margin-bottom:12px}
+.hero p{color:var(--mute);max-width:46ch;margin:0 0 22px}
+.lead{font-size:19px}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 22px}
+.chip{background:var(--deep);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-weight:700}
+.count{font-family:"Russo One",sans-serif;font-size:clamp(44px,8vw,80px);color:#fff;line-height:1}
+.qhead{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+.qnum{color:var(--mute);font-weight:700;flex:1}
+.clock{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font-family:"Russo One",sans-serif;font-size:28px;background:var(--deep);border:4px solid var(--red);flex:none}
+.qtext{font-size:clamp(24px,3.6vw,40px);background:#fff;color:#17181c;border-radius:14px;padding:clamp(16px,3vw,30px);margin-bottom:18px;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:520px){.grid{grid-template-columns:minmax(0,1fr)}}
+.ans{display:flex;align-items:center;gap:14px;min-height:76px;padding:14px 18px;border-radius:14px;font-weight:700;font-size:clamp(17px,2vw,22px);text-align:left;color:#fff;position:relative;overflow:hidden}
+.ans svg{width:30px;height:30px;flex:none}
+.ans span{flex:1;z-index:1}
+.ans .n{font-family:"Russo One",sans-serif;z-index:1}
+.ans .bar{position:absolute;inset:0 auto 0 0;background:rgba(0,0,0,.22)}
+.r{background:var(--r)}.b{background:var(--b)}.y{background:var(--y)}.g{background:var(--g)}
+button.ans{box-shadow:0 5px 0 rgba(0,0,0,.35)}
+.dim{opacity:.28}
+.win{outline:4px solid #fff;outline-offset:-4px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}
+.row .sp{flex:1}
+.board{display:grid;gap:8px;margin-top:10px}
+.line{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;background:var(--deep);border-radius:12px;padding:10px 16px;font-weight:700}
+.line b{font-family:"Russo One",sans-serif;color:var(--mute)}
+.line.me{outline:2px solid var(--red)}
+.big{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px}
+.big h2{font-size:clamp(34px,6vw,56px)}
+.big p{color:var(--mute);margin:0;max-width:40ch}
+.res{width:110px;height:110px;border-radius:50%;display:grid;place-items:center;font-size:56px;font-family:"Russo One",sans-serif}
+form{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+input{font:inherit;font-size:18px;min-height:52px;border-radius:12px;border:2px solid var(--line);background:var(--deep);color:var(--ink);padding:0 16px;flex:1 1 220px}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:10px 0 20px}
+.pod{text-align:center;font-weight:800}
+.pod .blk{border-radius:12px 12px 0 0;display:grid;place-items:center;font-family:"Russo One",sans-serif;font-size:34px;margin-top:8px}
+.pod .nm{overflow-wrap:anywhere}
+.p1 .blk{height:150px;background:var(--red)}.p2 .blk{height:110px;background:#4a4e57}.p3 .blk{height:80px;background:#3a3d44}
+.note{color:var(--mute);font-size:15px}
+.sub{color:var(--mute);font-weight:600}
+@media (prefers-reduced-motion:no-preference){.speed{animation:zip 1.4s linear infinite}@keyframes zip{to{transform:translateX(-60px)}}}
+.joinbox{background:#fff;color:#17181c;border-radius:14px;padding:14px 18px;display:flex;align-items:center;gap:16px;margin:4px 0 18px}
+.joinbox .sub{color:#5a5d64;overflow-wrap:anywhere}
+.code{font-family:"Russo One",sans-serif;font-size:clamp(40px,6vw,60px);letter-spacing:.08em;color:var(--red);line-height:1}
+.qr{flex:none}.qr:empty{display:none}.qr img,.qr canvas{display:block;width:96px;height:96px}
+.chip.off{opacity:.45}
+#code{text-transform:uppercase;flex:0 1 160px;letter-spacing:.1em;font-weight:700}
+form{max-width:560px}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand"><span class="flag"></span>Datatruck Grand Prix</div></header>
+<main id="app"><div class="big"><h2>Warming up the engines…</h2></div></main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+const Q=[
+["What's the name of the AI agent that digs through our code to answer questions in #help-product-dev?",["Atlas","Jarvis","Ketmon","Mercury"],0,10],
+["Which AI agent answers questions for the support team in #help-support-tier-2?",["Orion","Mercury","Nova","Atlas"],1,10],
+["Someone suggested giving the QA Agent a new name. Which one?",["Robocop","Bobur","Ketmon","Mercury"],2,10],
+["When Atlas answers a question, what does it attach to prove it?",["A Zendesk ticket","A HubSpot screenshot","A YouTube tutorial","File paths and line numbers from the code"],3,20],
+["Which bot writes the \"Summary by...\" notes on our pull requests?",["CodeRabbit","Codecov","Atlas","Dependabot"],0,10],
+["Release v3.85.0 shipped how many changes in one go?",["1,000","214","52","99"],1,20],
+["We run two production stacks and switch traffic between them. What are they called?",["Red and black","Day and night","Blue and green","Alpha and beta"],2,10],
+["In mid-December, how often did a new release go live?",["Once a quarter","Once a month","Only on Fridays","Every day, three days in a row"],3,20],
+["After a stuck migration, prod migrations may now start only between...?",["08:00 and 16:00 Tashkent time","Midnight and 6:00 Tashkent time","Any time on weekends","Sundays only"],0,20],
+["That stuck migration froze the live stack for how long before someone stopped it?",["2 days","53 minutes","5 minutes","3 hours"],1,20],
+["Where does the success team keep customer records and log every email?",["Salesforce","Zoho","HubSpot","Pipedrive"],2,10],
+["Which app records our customer calls and writes the summary?",["Zoom Notes","Otter","Gong","Fathom"],3,10],
+["Customer support tickets come in through which tool?",["Zendesk","Jira","Intercom","Freshdesk"],0,10],
+["Which tool does Atlas check to see what users actually clicked in the app?",["Hotjar","PostHog","Mixpanel","Amplitude"],1,10],
+["Before Linear, our tickets lived in Jira with which prefix?",["DTX","TRUCK","DTRCK","TMS"],2,10],
+["Customer feature requests go to which tool (the Linear bot will redirect you if you forget)?",["Trello","Linear","Notion","Canny"],3,10],
+["A ticket starts with PLA-. Which team owns it?",["Platform","Planning","Players","Payroll"],0,10],
+["Which Datatruck feature searches load boards like DAT and Truckstop for you?",["TruckGPT","AI Dispatcher","Fintruck","Power BI"],1,10],
+["On the success team, what does CPO stand for?",["Carrier Payment Operations","Chief Product Officer","Customer Post-Onboarding","Customer Priority Outreach"],2,20],
+["In Datatruck, the MGK ELD integration was renamed to what?",["ProRide","ZigZag","Leader Plus","Axion Route"],3,20],
+["During a competitor's demo, which buzzword did someone count being said about 15 times?",["System of Record","Synergy","Game changer","Single source of truth"],0,20],
+["Our marketing team joked that someone deserved a cease and desist over their rebrand. Whose rebrand?",["Alvys","Samsara","Motive","McLeod"],1,20],
+["What actually caused the migration that froze the live stack for 53 minutes?",["A cat on the keyboard","Atlas going rogue","A Dependabot package bump","A Friday 5 pm deploy"],2,20],
+["Jordan joked in #team-sales that the new branding had leaked how far ahead of schedule?",["Two hours","Two days","Two years","Two months"],3,20],
+["What does \"Yangi yil muborak!\" mean?",["Happy New Year!","Cheers!","Good luck on the road!","Merry Christmas!"],0,10]];
+const COL=['r','b','y','g'];
+const SHP=['<svg viewBox="0 0 30 30"><path d="M15 3 28 26H2z" fill="#fff"/></svg>','<svg viewBox="0 0 30 30"><path d="M15 2 28 15 15 28 2 15z" fill="#fff"/></svg>','<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="12" fill="#fff"/></svg>','<svg viewBox="0 0 30 30"><rect x="4" y="4" width="22" height="22" fill="#fff"/></svg>'];
+const TRUCK=`<svg viewBox="0 0 600 300" role="img" aria-label="A red Datatruck semi crossing a checkered finish line">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2e35"/><stop offset="1" stop-color="#202227"/></linearGradient>
+<pattern id="chk" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#f6f3ec"/><rect width="12" height="12" fill="#111"/><rect x="12" y="12" width="12" height="12" fill="#111"/></pattern>
+<linearGradient id="trl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfaf6"/><stop offset="1" stop-color="#d9d5cc"/></linearGradient>
+<linearGradient id="cab" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff3b42"/><stop offset="1" stop-color="#b8161d"/></linearGradient></defs>
+<rect width="600" height="300" fill="url(#sky)"/>
+<path d="M0 214h600v86H0z" fill="#3a3d44"/><path d="M0 214h600v10H0z" fill="#4a4e57"/>
+<g fill="#f6f3ec" opacity=".85"><rect x="20" y="258" width="60" height="7" rx="3"/><rect x="140" y="258" width="60" height="7" rx="3"/><rect x="260" y="258" width="60" height="7" rx="3"/><rect x="380" y="258" width="60" height="7" rx="3"/></g>
+<rect x="488" y="214" width="48" height="86" fill="url(#chk)"/>
+<rect x="530" y="40" width="7" height="176" fill="#d9d5cc"/><path d="M537 44c30-10 44 14 62 4v56c-18 10-32-14-62-4z" fill="url(#chk)"/>
+<g class="speed" stroke="#f6f3ec" stroke-linecap="round" opacity=".5"><path d="M10 120h70M30 150h90M0 180h60M90 100h40" stroke-width="5"/></g>
+<ellipse cx="300" cy="236" rx="190" ry="10" fill="#17181c" opacity=".6"/>
+<rect x="120" y="96" width="250" height="118" rx="6" fill="url(#trl)"/>
+<rect x="120" y="190" width="250" height="24" fill="#bdb8ad"/>
+<text x="245" y="160" text-anchor="middle" font-family="Russo One,Impact,sans-serif" font-size="34" fill="#e0242c">DATATRUCK</text>
+<rect x="120" y="96" width="250" height="8" fill="#e0242c"/>
+<path d="M376 214V128q0-16 16-16h46q14 0 22 12l30 44q6 9 6 20v26z" fill="url(#cab)"/>
+<path d="M440 124h-40q-8 0-8 8v34h80z" fill="#9fd3ff"/><path d="M440 124l30 42h-14l-26-36z" fill="#fff" opacity=".45"/>
+<rect x="372" y="104" width="8" height="40" rx="3" fill="#8a8f99"/>
+<rect x="470" y="196" width="28" height="10" rx="3" fill="#ffd23f"/>
+<g fill="#111"><circle cx="170" cy="216" r="24"/><circle cx="226" cy="216" r="24"/><circle cx="418" cy="216" r="24"/><circle cx="470" cy="216" r="22"/></g>
+<g fill="#8a8f99"><circle cx="170" cy="216" r="10"/><circle cx="226" cy="216" r="10"/><circle cx="418" cy="216" r="10"/><circle cx="470" cy="216" r="9"/></g>
+</svg>`;
+const PFX='dtgp26-';
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ordinal=n=>{const s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const params=new URLSearchParams(location.search);
+let last='';
+function show(html){if(html===last)return;last=html;app.innerHTML=html;tick()}
+
+function tiles(q,mode,counts){
+  const max=Math.max(1,...(counts||[0]));
+  return `<div class="grid">${Q[q][1].map((a,i)=>{
+    if(mode==='play')return `<button class="ans ${COL[i]}" data-a="${i}">${SHP[i]}<span>${esc(a)}</span></button>`;
+    const cls=mode==='reveal'?(i===Q[q][2]?' win':' dim'):'';
+    const bar=counts?`<i class="bar" style="width:${Math.round(counts[i]/max*100)}%"></i><b class="n">${counts[i]}</b>`:'';
+    return `<div class="ans ${COL[i]}${cls}">${bar}${SHP[i]}<span>${esc(a)}</span></div>`}).join('')}</div>`;
+}
+const board=(list,n,hi)=>`<div class="board">${list.slice(0,n).map((p,i)=>`<div class="line${p.pid===hi?' me':''}"><b>${i+1}</b><span>${esc(p.name)}</span><span>${p.score||0}</span></div>`).join('')}</div>`;
+function podium(list){
+  const o=[list[1],list[0],list[2]],cls=['p2','p1','p3'],pl=[2,1,3];
+  return `<div class="podium">${o.map((p,i)=>`<div class="pod ${cls[i]}"><div class="nm">${p?esc(p.name):'—'}</div><div class="sub">${p?p.score||0:''}</div><div class="blk">${pl[i]}</div></div>`).join('')}</div>`;
+}
+
+/* ---------------- landing ---------------- */
+function landing(msg){
+  role=null;
+  const code=(params.get('join')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+  show(`<div class="hero"><div>${TRUCK}</div><div><h1>Join the race</h1><p class="lead">Enter the code on the host's screen and the name you want on the leaderboard.</p>
+  <form id="join"><input id="code" maxlength="6" placeholder="Game code" autocomplete="off" autocapitalize="characters" value="${esc(code)}" required><input id="nm" maxlength="20" placeholder="Your racing name" autocomplete="nickname" value="${esc(store.get('dtgp-name')||'')}" required><button class="go" type="submit">Join</button></form>
+  ${msg?`<p class="note">${esc(msg)}</p>`:''}
+  <div class="row"><button class="ghost" id="host">Host the game</button></div></div></div>`);
+}
+
+/* ---------------- host ---------------- */
+let role=null,peer=null,H=null;
+function newCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
+function startHost(){
+  role='host';
+  H={code:newCode(),phase:'lobby',q:-1,startAt:0,players:new Map(),revealedQ:-1};
+  show(`<div class="big"><h2>Opening the grid…</h2><p>Getting a game code.</p></div>`);
+  peer=new Peer(PFX+H.code);
+  peer.on('open',()=>{renderHost();addEventListener('beforeunload',e=>{if(H&&H.phase!=='end'){e.preventDefault();e.returnValue=''}})});
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'){peer.destroy();startHost();return}
+    if(e.type==='peer-unavailable')return;
+    show(`<div class="big"><h2>Pit stop</h2><p>Couldn't reach the game server (${esc(e.type||'error')}). Check your connection and reload.</p></div>`);
+  });
+  peer.on('disconnected',()=>{try{peer.reconnect()}catch(x){}});
+  peer.on('connection',conn=>{
+    conn.on('data',m=>onHostMsg(conn,m));
+    conn.on('close',()=>{for(const p of H.players.values())if(p.conn===conn)p.conn=null;renderHost()});
+  });
+}
+const roster=()=>[...H.players.values()];
+const ranked=()=>roster().sort((a,b)=>(b.score||0)-(a.score||0));
+const hostRem=()=>Q[H.q][3]-(Date.now()-H.startAt)/1000;
+
+function onHostMsg(conn,m){
+  if(!m||typeof m!=='object')return;
+  if(m.t==='join'){
+    const pid=String(m.pid||'').slice(0,40),name=String(m.name||'').trim().slice(0,20);
+    if(!pid||!name)return;
+    let p=H.players.get(pid);
+    if(!p){if(H.phase==='end')return conn.send({t:'state',phase:'over'});p={pid,name,score:0,ans:{}};H.players.set(pid,p)}
+    p.conn=conn;p.name=name;
+    sendTo(p);renderHost();
+  }else if(m.t==='ans'){
+    const p=[...H.players.values()].find(x=>x.conn===conn);
+    const q=+m.q,a=+m.a;
+    if(!p||H.phase!=='question'||q!==H.q||p.ans[q]||!(a>=0&&a<4))return;
+    const lim=Q[q][3],hostEl=(Date.now()-H.startAt)/1000;
+    if(hostEl>lim+1.5)return;
+    const el=Math.min(Math.max(+m.el||0,0),hostEl,lim);
+    const pts=a===Q[q][2]?Math.round(1000*(1-el/lim/2)):0;
+    p.ans[q]={a,p:pts};p.score+=pts;
+    sendTo(p);
+    if(roster().every(x=>x.ans[q]))reveal();else renderHost();
+  }
+}
+function view(p){
+  const r=ranked(),pos=r.indexOf(p)+1,base={t:'state',phase:H.phase,q:H.q,n:r.length,name:p.name,score:p.score,rank:pos};
+  if(H.phase==='question')return {...base,rem:Math.max(0,hostRem()),answered:!!p.ans[H.q]};
+  if(H.phase==='reveal')return {...base,mine:p.ans[H.q]||null};
+  if(H.phase==='end')return {...base,top:r.slice(0,10).map(x=>({pid:x.pid,name:x.name,score:x.score})),pid:p.pid};
+  return base;
+}
+function sendTo(p){if(p.conn&&p.conn.open)try{p.conn.send(view(p))}catch(e){}}
+const sendAll=()=>roster().forEach(sendTo);
+function go(phase,q){H.phase=phase;if(q!==undefined){H.q=q;H.startAt=Date.now()}sendAll();renderHost()}
+function reveal(){if(H.phase!=='question'||H.revealedQ===H.q)return;H.revealedQ=H.q;go('reveal')}
+
+function renderHost(){
+  if(role!=='host')return;
+  const ps=roster(),n=ps.length,url=`${location.origin}${location.pathname}?join=${H.code}`;
+  if(H.phase==='lobby'){
+    show(`<div class="hero"><div>${TRUCK}</div>
+    <div><h1>Grid is open</h1><div class="joinbox"><div id="qr" class="qr"></div><div><div class="sub">Join at ${esc(url.replace(/^https?:\/\//,'').replace(/\?.*/,''))} with code</div><div class="code">${H.code}</div></div></div><div class="count">${n}</div><div class="sub">${n===1?'driver':'drivers'} on the grid</div><div class="chips">${ps.map(p=>`<span class="chip${p.conn?'':' off'}">${esc(p.name)}</span>`).join('')}</div>
+    <div class="row"><button class="go" id="start"${n?'':' disabled'}>Start the race</button></div><p class="note">Keep this tab open until the end; closing it ends the game.</p></div></div>`);
+    const box=document.getElementById('qr');
+    if(box&&!box.firstChild&&window.QRCode)new QRCode(box,{text:url,width:180,height:180,colorDark:'#17181c',colorLight:'#ffffff'});
+    return;
+  }
+  const q=H.q;
+  if(H.phase==='question'){
+    const answered=ps.filter(p=>p.ans[q]).length;
+    show(`<div class="qhead"><div class="qnum">Question ${q+1} of ${Q.length} · code ${H.code}</div><div class="sub">${answered} / ${n} answered</div><div class="clock" id="clock">${Q[q][3]}</div></div><div class="qtext">${esc(Q[q][0])}</div>${tiles(q,'host')}<div class="row"><span class="sp"></span><button class="ghost" id="reveal">Show answer</button></div>`);
+  }else if(H.phase==='reveal'){
+    const counts=[0,0,0,0];ps.forEach(p=>{if(p.ans[q])counts[p.ans[q].a]++});
+    show(`<div class="qhead"><div class="qnum">Question ${q+1} of ${Q.length} · code ${H.code}</div><div class="sub">${counts[Q[q][2]]} of ${n} got it</div></div><div class="qtext">${esc(Q[q][0])}</div>${tiles(q,'reveal',counts)}<h3 style="margin-top:22px">Leaderboard</h3>${board(ranked(),5)}<div class="row"><span class="sp"></span><button class="go" id="next">${q+1<Q.length?'Next question':'Finish line'}</button></div>`);
+  }else if(H.phase==='end'){
+    const r=ranked();
+    show(`<h1 style="font-size:clamp(34px,6vw,54px);margin-bottom:8px">Checkered flag</h1><p class="sub">Final standings, ${r.length} ${r.length===1?'driver':'drivers'}</p>${podium(r)}${board(r,100)}<div class="row"><span class="sp"></span><button class="go" id="again">Race again</button></div>`);
+  }
+}
+
+/* ---------------- player ---------------- */
+let P=null;
+function startPlayer(code,name){
+  role='player';
+  store.set('dtgp-name',name);
+  let pid=store.get('dtgp-pid');if(!pid){pid=Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('dtgp-pid',pid)}
+  P={code,name,pid,conn:null,s:null,got:0,timeUp:false,qk:'',sent:false,tries:0};
+  show(`<div class="big"><h2>Finding the race…</h2><p>Connecting to game ${esc(code)}.</p></div>`);
+  peer=new Peer();
+  peer.on('open',connectP);
+  peer.on('error',e=>{
+    if(e.type==='peer-unavailable'){if(P.s)retryP();else landing(`No game found with code ${code}. Check the code on the host's screen.`);return}
+    if(P.s)retryP();else landing(`Couldn't connect (${e.type||'error'}). If you're on office or guest Wi-Fi, try mobile data.`);
+  });
+  peer.on('disconnected',()=>{try{peer.reconnect()}catch(x){}});
+}
+function connectP(){
+  const c=peer.connect(PFX+P.code,{reliable:true});P.conn=c;
+  const t=setTimeout(()=>{if(!c.open){try{c.close()}catch(x){}if(P.s)retryP();else landing(`Couldn't reach game ${P.code}. If you're on office or guest Wi-Fi, try mobile data.`)}},12000);
+  c.on('open',()=>{clearTimeout(t);P.tries=0;c.send({t:'join',pid:P.pid,name:P.name})});
+  c.on('data',m=>{if(m&&m.t==='state'){P.s=m;P.got=performance.now();renderPlayer()}});
+  c.on('close',()=>{if(role==='player'&&!(P.s&&P.s.phase==='end'))retryP()});
+}
+function retryP(){
+  if(P.retrying)return;P.retrying=true;
+  show(`<div class="big"><h2>Reconnecting…</h2><p>Lost the host for a moment. Hang on.</p></div>`);
+  setTimeout(()=>{P.retrying=false;if(++P.tries>10)return landing('Lost the connection to the game. Rejoin with the same code and name to keep your score.');connectP()},2000);
+}
+const playRem=()=>P.s.rem-(performance.now()-P.got)/1000;
+function renderPlayer(){
+  const s=P.s;if(!s)return;
+  if(s.phase==='over')return show(`<div class="big"><h2>Race finished</h2><p>This game is over. Ask the host for the next code.</p></div>`);
+  const k=s.q+':'+s.phase;if(k!==P.qk){P.qk=k;P.timeUp=false;P.sent=false}
+  const rank=s.rank?`${ordinal(s.rank)} place of ${s.n}`:'';
+  if(s.phase==='lobby')return show(`<div class="big">${TRUCK.replace('<svg','<svg style="max-width:420px"')}<h2>You're on the grid</h2><p>${esc(s.name)}, the race starts when the host says go. ${s.n} ${s.n===1?'driver':'drivers'} so far.</p></div>`);
+  const q=s.q;
+  if(s.phase==='question'){
+    if(s.answered||P.sent)return show(`<div class="big"><h2>Locked in</h2><p>Waiting for the others…</p></div>`);
+    if(P.timeUp)return show(`<div class="big"><h2>Time's up</h2><p>Hold on for the answer.</p></div>`);
+    return show(`<div class="qhead"><div class="qnum">Question ${q+1} of ${Q.length}</div><div class="clock" id="clock">${Math.ceil(s.rem)}</div></div><div class="qtext" style="font-size:clamp(20px,3vw,32px)">${esc(Q[q][0])}</div>${tiles(q,'play')}`);
+  }
+  if(s.phase==='reveal'){
+    const a=s.mine,ok=a&&a.a===Q[q][2];
+    return show(`<div class="big"><div class="res" style="background:${ok?'var(--g)':'var(--red)'}">${ok?'✓':'✕'}</div><h2>${ok?'+'+a.p:(a?'Not this time':'No answer')}</h2><p>${ok?'Nice driving.':'Right answer: '+esc(Q[q][1][Q[q][2]])}</p><p class="sub">${s.score} points · ${rank}</p></div>`);
+  }
+  if(s.phase==='end')return show(`<div class="big"><h2>${s.rank?ordinal(s.rank)+' place':'Finished'}</h2><p class="sub">${s.score} points</p></div>${podium(s.top||[])}${board(s.top||[],10,s.pid)}`);
+}
+
+/* ---------------- shared ---------------- */
+function tick(){
+  if(role==='host'&&H&&H.phase==='question'){
+    const rem=hostRem(),c=document.getElementById('clock');if(c)c.textContent=Math.max(0,Math.ceil(rem));
+    if(rem<=0)reveal();
+  }else if(role==='player'&&P&&P.s&&P.s.phase==='question'&&!P.s.answered&&!P.sent){
+    const rem=playRem(),c=document.getElementById('clock');if(c)c.textContent=Math.max(0,Math.ceil(rem));
+    if(rem<=0&&!P.timeUp){P.timeUp=true;renderPlayer()}
+  }
+}
+setInterval(tick,250);
+
+app.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.id==='host')startHost();
+  else if(t.id==='start')go('question',0);
+  else if(t.id==='reveal')reveal();
+  else if(t.id==='next'){H.q+1<Q.length?go('question',H.q+1):go('end')}
+  else if(t.id==='again'){H.players.forEach(p=>{p.score=0;p.ans={}});H.revealedQ=-1;go('lobby');H.q=-1}
+  else if(t.dataset.a!==undefined&&role==='player'){
+    const s=P.s;if(!s||s.phase!=='question'||s.answered||P.sent||P.timeUp)return;
+    const el=s.rem!==undefined?(Q[s.q][3]-playRem()):0;
+    P.sent=true;try{P.conn.send({t:'ans',q:s.q,a:+t.dataset.a,el})}catch(x){}
+    renderPlayer();
+  }
+});
+app.addEventListener('submit',e=>{
+  e.preventDefault();
+  const code=document.getElementById('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const nm=document.getElementById('nm').value.trim().slice(0,20);
+  if(code&&nm)startPlayer(code,nm);
+});
+if(!window.Peer)show(`<div class="big"><h2>Pit stop</h2><p>The game's connection library didn't load. Check your connection and reload.</p></div>`);
+else landing();
+
+}
+</script>
+</body>
+</html>
