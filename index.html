@@ -169,14 +169,24 @@ function landing(msg){
   <div class="row"><button class="ghost" id="host">Host the game</button></div></div></div>`);
 }
 
+async function iceCfg(){
+  const servers=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.relay.metered.ca:80'}];
+  try{
+    const user=String(Math.floor(Date.now()/1000)+86400),enc=new TextEncoder();
+    const key=await crypto.subtle.importKey('raw',enc.encode('openrelayprojectsecret'),{name:'HMAC',hash:'SHA-1'},false,['sign']);
+    const sig=new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(user)));
+    servers.push({urls:['turn:staticauth.openrelay.metered.ca:80','turn:staticauth.openrelay.metered.ca:443','turn:staticauth.openrelay.metered.ca:443?transport=tcp','turns:staticauth.openrelay.metered.ca:443?transport=tcp'],username:user,credential:btoa(String.fromCharCode(...sig))});
+  }catch(e){}
+  return {config:{iceServers:servers}};
+}
 /* ---------------- host ---------------- */
 let role=null,peer=null,H=null;
 function newCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
-function startHost(){
+async function startHost(){
   role='host';
   H={code:newCode(),phase:'lobby',q:-1,startAt:0,players:new Map(),revealedQ:-1};
   show(`<div class="big"><h2>Opening the grid…</h2><p>Getting a game code.</p></div>`);
-  peer=new Peer(PFX+H.code);
+  peer=new Peer(PFX+H.code,await iceCfg());
   peer.on('open',()=>{renderHost();addEventListener('beforeunload',e=>{if(H&&H.phase!=='end'){e.preventDefault();e.returnValue=''}})});
   peer.on('error',e=>{
     if(e.type==='unavailable-id'){peer.destroy();startHost();return}
@@ -253,13 +263,13 @@ function renderHost(){
 
 /* ---------------- player ---------------- */
 let P=null;
-function startPlayer(code,name){
+async function startPlayer(code,name){
   role='player';
   store.set('dtgp-name',name);
   let pid=store.get('dtgp-pid');if(!pid){pid=Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('dtgp-pid',pid)}
   P={code,name,pid,conn:null,s:null,got:0,timeUp:false,qk:'',sent:false,tries:0};
   show(`<div class="big"><h2>Finding the race…</h2><p>Connecting to game ${esc(code)}.</p></div>`);
-  peer=new Peer();
+  peer=new Peer(await iceCfg());
   peer.on('open',connectP);
   peer.on('error',e=>{
     if(e.type==='peer-unavailable'){if(P.s)retryP();else landing(`No game found with code ${code}. Check the code on the host's screen.`);return}
@@ -269,7 +279,7 @@ function startPlayer(code,name){
 }
 function connectP(){
   const c=peer.connect(PFX+P.code,{reliable:true});P.conn=c;
-  const t=setTimeout(()=>{if(!c.open){try{c.close()}catch(x){}if(P.s)retryP();else landing(`Couldn't reach game ${P.code}. If you're on office or guest Wi-Fi, try mobile data.`)}},12000);
+  const t=setTimeout(()=>{if(!c.open){try{c.close()}catch(x){}if(P.s)retryP();else landing(`Couldn't connect to game ${P.code}. Check the host's screen is still open, then try again, or switch to mobile data.`)}},25000);
   c.on('open',()=>{clearTimeout(t);P.tries=0;c.send({t:'join',pid:P.pid,name:P.name})});
   c.on('data',m=>{if(m&&m.t==='state'){P.s=m;P.got=performance.now();renderPlayer()}});
   c.on('close',()=>{if(role==='player'&&!(P.s&&P.s.phase==='end'))retryP()});
